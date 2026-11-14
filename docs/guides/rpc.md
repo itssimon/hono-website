@@ -36,6 +36,9 @@ const route = app.post(
 )
 ```
 
+> [!TIP]
+> The [Standard Schema Validator](https://github.com/honojs/middleware/tree/main/packages/standard-validator) works as well, so you can use any Standard Schema library such as Valibot.
+
 Then, export the type to share the API spec with the Client.
 
 ```ts
@@ -99,7 +102,7 @@ const res = await client.posts.$get({
 
 ## Status code
 
-If you explicitly specify the status code, such as `200` or `404`, in `c.json()`. It will be added as a type for passing to the client.
+If you explicitly specify the status code, such as `200` or `404`, in `c.json()`, it will be added as a type for passing to the client.
 
 ```ts
 // server.ts
@@ -774,7 +777,7 @@ However, we have some tips to mitigate this issue.
 
 #### Hono version mismatch
 
-If your backend is separate from the frontend and lives in a different directory, you need to ensure that the Hono versions match. If you use one Hono version on the backend and another on the frontend, you'll run into issues such as "_Type instantiation is excessively deep and possibly infinite_".
+If your backend is separated from the frontend and lives in a different directory, you need to ensure that the Hono versions match. If you use one Hono version on the backend and another on the frontend, you'll run into issues such as "_Type instantiation is excessively deep and possibly infinite_".
 
 ![](https://github.com/user-attachments/assets/e4393c80-29dd-408d-93ab-d55c11ccca05)
 
@@ -793,7 +796,8 @@ import { app } from './app'
 import { hc } from 'hono/client'
 
 // this is a trick to calculate the type when compiling
-export type Client = ReturnType<typeof hc<typeof app>>
+const client = hc<typeof app>('')
+export type Client = typeof client
 
 export const hcWithType = (...args: Parameters<typeof hc>): Client =>
   hc<typeof app>(...args)
@@ -825,7 +829,7 @@ const app = new Hono().get<'foo/:id'>('foo/:id', (c) =>
 )
 ```
 
-Specifying just single type argument make a difference in performance, while it may take you a lot of time and effort if you have a lot of routes.
+Specifying just a single type argument makes a difference in performance, while it may take you a lot of time and effort if you have a lot of routes.
 
 #### Split your app and client into multiple files
 
@@ -846,3 +850,42 @@ const booksClient = hc<typeof booksApp>('/books')
 ```
 
 This way, `tsserver` doesn't need to instantiate types for all routes at once.
+
+### Handlers that return a promise chain
+
+A handler that returns a `.then()` chain directly loses its response type, so the client infers `unknown`:
+
+```ts
+const app = new Hono().get('/', (c) =>
+  Promise.resolve({ hello: 'world' }).then((d) => c.json(d))
+)
+
+const client = hc<typeof app>('')
+const res = await client.index.$get()
+const data = await res.json() // unknown
+```
+
+This is a TypeScript inference limitation — the response type cannot be inferred through a `.then()` chain. Use `async`/`await` instead:
+
+```ts
+const app = new Hono().get('/', async (c) => {
+  const d = await Promise.resolve({ hello: 'world' })
+  return c.json(d)
+})
+
+const client = hc<typeof app>('')
+const res = await client.index.$get()
+const data = await res.json() // { hello: string }
+```
+
+If you cannot avoid the chain, annotating `then()` also works:
+
+```ts
+import type { TypedResponse } from 'hono/types'
+
+const app = new Hono().get('/', (c) =>
+  Promise.resolve({ hello: 'world' }).then<
+    TypedResponse<{ hello: string }, 200, 'json'>
+  >((d) => c.json(d, 200))
+)
+```

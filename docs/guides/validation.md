@@ -1,7 +1,7 @@
 # Validation
 
 Hono provides only a very thin Validator.
-But, it can be powerful when combined with a third-party Validator.
+However, it can be powerful when combined with a third-party Validator.
 In addition, the RPC feature allows you to share API specifications with your clients through types.
 
 ## Manual validator
@@ -33,7 +33,7 @@ app.post(
   //...
 ```
 
-Within the handler you can get the validated value with `c.req.valid('form')`.
+Within the handler, you can get the validated value with `c.req.valid('form')`.
 
 ```ts
 , (c) => {
@@ -54,7 +54,7 @@ Validation targets include `json`, `query`, `header`, `param` and `cookie` in ad
 When you validate `json` or `form`, the request _must_ contain a matching `content-type` header (e.g. `Content-Type: application/json` for `json`). Otherwise, the request body will not be parsed and you will receive an empty object (`{}`) as value in the callback.
 
 It is important to set the `content-type` header when testing using
-[`app.request()`](../api/request.md).
+[`app.request()`](../api/request).
 
 Given an application like this.
 
@@ -159,6 +159,7 @@ app.post(
   (c) => {
     //...
   }
+)
 ```
 
 ## With Zod

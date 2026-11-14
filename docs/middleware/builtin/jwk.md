@@ -1,6 +1,25 @@
 # JWK Auth Middleware
 
-The JWK Auth Middleware authenticates requests by verifying tokens using JWK (JSON Web Key). It checks for an `Authorization` header and other configured sources, such as cookies, if specified. Specifically, it validates tokens using the provided `keys`, retrieves keys from `jwks_uri` if specified, and supports token extraction from cookies if the `cookie` option is set.
+The JWK Auth Middleware authenticates requests by verifying tokens using JWK (JSON Web Key). It checks for an `Authorization` header and other configured sources, such as cookies, if specified. It validates tokens using the provided `keys`, retrieves keys from `jwks_uri` if specified, and supports token extraction from cookies if the `cookie` option is set.
+
+## What this middleware validates
+
+For each token, `jwk()`:
+
+- Parses and validates the JWT header format.
+- Requires a `kid` header and finds a matching key by `kid`.
+- Rejects symmetric algorithms (`HS256`, `HS384`, `HS512`).
+- Requires the header `alg` to be included in the configured `alg` allowlist.
+- If a matched JWK has an `alg` field, requires it to match the JWT header `alg`.
+- Verifies the token signature with the matched key.
+- By default, validates time-based claims: `nbf`, `exp`, and `iat`.
+
+Optional claim validation can be configured with the `verification` option:
+
+- `iss`: validates issuer when provided.
+- `aud`: validates audience when provided.
+
+If you need additional token checks beyond the above (for example, custom application-level authorization rules), add them in your own middleware after `jwk()`.
 
 :::info
 The Authorization header sent from the client must have a specified scheme.
@@ -144,6 +163,32 @@ If this value is set, then the value is retrieved from the cookie header using t
 
 The name of the header to look for the JWT token. The default is `Authorization`.
 
+### <Badge type="info" text="optional" /> realm: `string`
+
+The protection space described by the `realm` parameter of the `WWW-Authenticate` challenge header returned on `401` responses. The default is the request URL.
+
 ### <Badge type="info" text="optional" /> verification: `VerifyOptions`
 
-If this option is set, you can specify validation rules for claims in the JWT payload (`iss` / `aud` / `exp` / `nbf` / `iat`), in addition to signature verification.
+Configure claim validation behavior in addition to signature verification:
+
+[Keep in sync with jwt.md]: #
+
+#### <Badge type="info" text="optional" /> VerifyOptions.iss: `string | RegExp`
+
+The expected issuer used for token verification. The `iss` claim will **not** be checked if this isn't set.
+
+#### <Badge type="info" text="optional" /> VerifyOptions.aud: `string | string[] | RegExp`
+
+The expected audience used for token verification. If this is set, the token must include an `aud` claim and at least one audience value must match.
+
+#### <Badge type="info" text="optional" /> VerifyOptions.nbf: `boolean`
+
+The `nbf` (not before) claim will be verified if present and this is set to `true`. The default is `true`.
+
+#### <Badge type="info" text="optional" /> VerifyOptions.iat: `boolean`
+
+The `iat` (issued at) claim will be verified if present and this is set to `true`. The default is `true`.
+
+#### <Badge type="info" text="optional" /> VerifyOptions.exp: `boolean`
+
+The `exp` (expiration time) claim will be verified if present and this is set to `true`. The default is `true`.
